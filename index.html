@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Для тебя</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #060608;
+      color: #f3f4f6;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    .code-card {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%);
+      width: min(92vw, 540px);
+      background: rgba(18, 18, 22, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 12px 16px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #cbd5e1;
+      backdrop-filter: blur(10px);
+      pointer-events: none;
+    }
+    .code-head {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+      color: #94a3b8;
+      font-size: 11px;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .r { background: #ff5f56; } .y { background: #ffbd2e; } .g { background: #27c93f; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div class="code-card">
+    <div class="code-head">
+      <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+      <span>bloom.py — для тебя</span>
+    </div>
+    <div>while screen.open: render(flower, phrase="для тебя")</div>
+  </div>
+
+  <script>
+    const PHRASE = "для тебя "; // Поменяй на свой текст
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+
+    let w, h, dpr;
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    // Генерируем точки лепестков розы в 2D/псевдо-3D
+    const points = [];
+    const total = 1400;
+    for (let i = 0; i < total; i++) {
+      const t = i / total;
+      const angle = i * 2.39996; // золотой угол
+      const layer = Math.floor(t * 5);
+      const radius = Math.sqrt(t) * Math.min(w, h) * 0.34;
+      const petalWave = 1 + 0.28 * Math.cos(angle * 5 + layer);
+      const x = Math.cos(angle) * radius * petalWave;
+      const y = Math.sin(angle) * radius * petalWave * 0.92;
+      const z = Math.sin(radius * 0.03 - layer);
+      points.push({ x, y, z, vx: (Math.random() - 0.5) * 2.2, vy: (Math.random() - 0.5) * 2.2 - 0.6, phase: Math.random() * 6.28 });
+    }
+
+    const start = performance.now();
+    function frame(now) {
+      const elapsed = (now - start) / 1000;
+      const cycle = elapsed % 14;
+      const dissolve = cycle > 10.5 ? Math.min(1, (cycle - 10.5) / 2.5) : 0;
+      const bloom = Math.min(1, cycle / 2.5);
+
+      ctx.fillStyle = "rgba(6, 6, 8, 0.28)";
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.save();
+      ctx.translate(w / 2, h / 2 - 24);
+      ctx.font = "600 11px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      const chars = [...PHRASE];
+      points.forEach((p, idx) => {
+        const rot = elapsed * 0.22;
+        const rx = p.x * Math.cos(rot) - p.y * Math.sin(rot);
+        const ry = p.x * Math.sin(rot) + p.y * Math.cos(rot);
+
+        const px = rx * bloom + p.vx * dissolve * 95;
+        const py = ry * bloom + (p.vy * dissolve - Math.sin(elapsed * 2 + p.phase) * dissolve * 18) * 55;
+
+        const alpha = (0.35 + 0.65 * ((p.z + 1) / 2)) * (1 - dissolve);
+        if (alpha <= 0.02) return;
+
+        const hue = 335 + (p.z + 1) * 12;
+        const light = 48 + (p.z + 1) * 18;
+        ctx.fillStyle = `hsla(${hue}, 85%, ${light}%, ${alpha.toFixed(3)})`;
+        ctx.fillText(chars[idx % chars.length], px, py);
+      });
+      ctx.restore();
+
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
